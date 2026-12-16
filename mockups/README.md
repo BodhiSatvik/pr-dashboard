@@ -32,7 +32,7 @@ All three share `shared.js`, so they group PRs the same way, use the same confir
 
 ## Screenshots
 
-Taken with `node mockups/screenshot.js`, full page, 1x, with the color scheme set through the DevTools protocol. It needs Node 22+ and Google Chrome. It starts Chrome headless with a throwaway profile, which it deletes afterwards.
+Taken with `node scripts/screenshot.js a=http://127.0.0.1:8000/a/,b=http://127.0.0.1:8000/b/,c=http://127.0.0.1:8000/c/ --out=mockups/screenshots` (in Phase 1 the script lived at `mockups/screenshot.js`). Full page, 1x, with the color scheme set through the DevTools protocol. It needs Node 22+ and Google Chrome. It starts Chrome headless with a throwaway profile, which it deletes afterwards.
 
 | | 1440 light | 1440 dark | 800 light | 800 dark |
 |---|---|---|---|---|

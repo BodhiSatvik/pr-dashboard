@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pull requests and issues</title>
+<style>
+/* B. Ledger: one dense table in Helvetica Neue, ruled like a timetable. The cell that puts a PR in
+   "Needs you" is the one in red; everything else stays black, grey or white. */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#ffffff, #1b1b1b);
+  --band: light-dark(#f2f2f2, #252525);
+  --grid: light-dark(#e1e1e1, #343434);
+  --rule: light-dark(#000000, #d6d6d6);
+  --text: light-dark(#000000, #f0f0f0);
+  --muted: light-dark(#5a5a5a, #a8a8a8);
+  --faint: light-dark(#9b9b9b, #6a6a6a);
+  --red: light-dark(#c8102e, #ff6b6b);
+  --amber: light-dark(#8a5a00, #e8b04b);
+  --green: light-dark(#17703a, #52c47f);
+  --mark: light-dark(#fff3b8, #3b3519);
+  --top: 44px;
+}
+:root[data-theme=light] { color-scheme: light; }
+:root[data-theme=dark] { color-scheme: dark; }
+* { box-sizing: border-box; }
+html { scroll-padding-top: calc(var(--top) + 34px); }
+body { margin: 0; background: var(--bg); color: var(--text); font: 12.5px/1.35 "Helvetica Neue", Helvetica, sans-serif; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
+a { color: inherit; text-underline-offset: 2px; text-decoration-color: var(--faint); }
+a:hover { text-decoration-color: currentColor; }
+button, select { font: inherit; color: inherit; }
+code { font: 11.5px ui-monospace, "SF Mono", Menlo, monospace; }
+:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.skip { position: absolute; left: -999px; }
+.skip:focus { left: 8px; top: 8px; z-index: 9; background: var(--bg); padding: 6px 10px; }
+
+.top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 18px; height: var(--top); padding: 0 16px; background: var(--bg); border-bottom: 2px solid var(--rule); }
+.top h1 { margin: 0; font-size: 14px; font-weight: 700; letter-spacing: -.01em; }
+.counts { color: var(--muted); }
+.counts strong { color: var(--text); }
+.spacer { flex: 1; }
+.upd { color: var(--muted); }
+.upd.stale { color: var(--red); font-weight: 700; }
+.btn { height: 26px; padding: 0 9px; border: 1px solid var(--text); border-radius: 2px; background: var(--bg); cursor: pointer; }
+.btn:hover { background: var(--band); }
+.alert { padding: 7px 16px; border-bottom: 1px solid var(--grid); color: var(--red); }
+.alert p { margin: 0; }
+.alert strong { font-weight: 700; }
+
+main { padding: 0 16px 24px; }
+table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+#prs { table-layout: auto; }
+#prs .t { width: 100%; max-width: 0; } /* the title column takes whatever width is left and truncates */
+.clip { display: block; max-width: 13rem; overflow: hidden; text-overflow: ellipsis; }
+th, td { padding: 6px 8px; text-align: left; vertical-align: baseline; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+thead th { position: sticky; top: var(--top); z-index: 2; padding-top: 10px; background: var(--bg); border-bottom: 1px solid var(--rule); font-weight: 700; font-size: 11.5px; }
+.r { text-align: right; }
+.grp th { padding: 14px 8px 5px; font-size: 13px; font-weight: 700; border-bottom: 1px solid var(--rule); }
+.grp th span { margin-left: 6px; font-weight: 400; color: var(--muted); }
+.g-needs .grp th { color: var(--red); }
+tbody tr.pr { border-bottom: 1px solid var(--grid); cursor: default; }
+tbody tr.pr:hover { background: var(--band); }
+tbody tr.pr[aria-expanded=true], tbody tr.pr:focus-visible { background: var(--mark); }
+.title { font-weight: 500; }
+.draftrow .title { color: var(--muted); }
+.flag { color: var(--red); font-weight: 700; }
+.ok { color: var(--green); }
+.wait { color: var(--amber); }
+.dim { color: var(--muted); }
+.i { width: 11px; height: 11px; vertical-align: -1px; margin-right: 4px; }
+.i-pending { animation: spin 1.2s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .i-pending { animation: none; } }
+.bot { color: var(--muted); font-weight: 400; }
+.acts { display: flex; gap: 4px; }
+.acts button { height: 22px; padding: 0 6px; border: 1px solid var(--grid); border-radius: 2px; background: var(--bg); font-size: 11.5px; cursor: pointer; }
+.acts button:hover:not(:disabled) { border-color: var(--text); }
+.acts button:disabled { color: var(--faint); border-color: transparent; background: none; cursor: not-allowed; }
+.acts button.go { border-color: var(--text); font-weight: 700; }
+.repo2 { display: none; }
+
+tr.more td { padding: 12px 8px 16px; white-space: normal; background: var(--mark); border-bottom: 1px solid var(--rule); }
+.more-grid { display: grid; grid-template-columns: 1.1fr 1fr 1.2fr; gap: 6px 32px; }
+.more h3 { margin: 0 0 4px; font-size: 11.5px; font-weight: 700; }
+.more p, .more ul { margin: 0 0 8px; }
+.more ul { padding-left: 16px; }
+.more .acts { flex-wrap: wrap; margin-top: 6px; }
+.more .acts button { height: 26px; padding: 0 9px; font-size: 12.5px; }
+.more blockquote { margin: 0 0 6px; }
+
+h2.section { margin: 28px 0 0; padding-bottom: 5px; font-size: 13px; font-weight: 700; border-bottom: 2px solid var(--rule); }
+h2.section span { margin-left: 6px; font-weight: 400; color: var(--muted); }
+.board th { border-bottom: 1px solid var(--rule); font-size: 11.5px; position: static; }
+.board th span { margin-left: 5px; font-weight: 400; color: var(--muted); }
+.board td { vertical-align: top; padding: 0; border-right: 1px solid var(--grid); white-space: normal; }
+.board td:last-child { border-right: 0; }
+.issue { display: block; padding: 6px 8px 7px; border-bottom: 1px solid var(--grid); text-decoration: none; }
+.issue:hover .t { text-decoration: underline; }
+.issue:focus-visible, .issue:hover { background: var(--band); }
+.issue .t { display: block; }
+.issue .m { display: block; color: var(--muted); margin-top: 2px; }
+.issue.closed .t { color: var(--muted); text-decoration: line-through; }
+.empty { display: block; padding: 6px 8px; color: var(--faint); }
+.log td { border-bottom: 1px solid var(--grid); }
+.log td.time { color: var(--muted); }
+.n-notify { font-weight: 700; }
+.n-page, .n-self { color: var(--muted); }
+.note { margin: 8px 0 0; color: var(--muted); }
+
+.skel td { height: 30px; border-bottom: 1px solid var(--grid); }
+.skel i { display: block; height: 9px; width: 70%; background: var(--grid); }
+.state { padding: 24px 8px; white-space: normal; }
+.state strong { display: block; margin-bottom: 4px; font-size: 13px; }
+.state p { margin: 0 0 8px; color: var(--muted); }
+
+.mock { display: flex; gap: 12px; align-items: center; margin: 24px 16px 0; padding: 10px 0 14px; border-top: 1px dashed var(--faint); color: var(--muted); }
+.toast { position: fixed; left: 16px; bottom: 16px; z-index: 8; max-width: min(680px, calc(100vw - 32px)); padding: 8px 12px; background: var(--text); color: var(--bg); font-size: 12px; }
+.toast:empty { display: none; }
+
+dialog { width: min(460px, calc(100vw - 32px)); padding: 0; border: 2px solid var(--rule); border-radius: 0; background: var(--bg); color: var(--text); }
+dialog::backdrop { background: rgb(0 0 0 / .35); }
+dialog form { padding: 18px 20px; }
+dialog h2 { margin: 0 0 8px; font-size: 15px; font-weight: 700; }
+.confirm-pr { margin: 0 0 10px; font-weight: 500; }
+.confirm-detail, .confirm-request, .confirm-hint { margin: 0 0 12px; color: var(--muted); }
+.confirm-method { display: flex; gap: 16px; margin: 0 0 12px; padding: 8px 10px 10px; border: 1px solid var(--grid); }
+.confirm-body { display: grid; gap: 6px; margin-bottom: 4px; }
+.confirm-body textarea { font: 13px/1.4 "Helvetica Neue", sans-serif; color: var(--text); background: var(--bg); border: 1px solid var(--rule); padding: 8px; resize: vertical; }
+.confirm-buttons { display: flex; justify-content: flex-end; gap: 8px; }
+.confirm-buttons button { height: 28px; padding: 0 12px; border: 1px solid var(--text); border-radius: 2px; background: var(--bg); cursor: pointer; }
+.confirm-go { background: var(--text) !important; color: var(--bg); font-weight: 700; }
+.confirm-go.danger { background: var(--red) !important; border-color: var(--red) !important; color: #fff; }
+.keys { display: grid; grid-template-columns: 5.5rem 1fr; gap: 5px 12px; margin: 10px 0 16px; }
+.keys dd { margin: 0; color: var(--muted); }
+
+@media (max-width: 1180px) {
+  .c-act, .c-th { display: none; }
+}
+@media (max-width: 980px) {
+  .c-repo, .c-ops, .c-age { display: none; }
+  .repo2 { display: inline; margin-left: 6px; color: var(--muted); font-weight: 400; }
+  .counts { display: none; }
+  .more-grid { grid-template-columns: 1fr 1fr; }
+  .log .c-body { display: none; }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the table</a>
+<header class="top">
+  <h1>Pull requests and issues</h1>
+  <span class="counts" id="counts"></span>
+  <span class="spacer"></span>
+  <span class="upd" id="upd" role="status">Loading…</span>
+  <button class="btn" data-theme-toggle>Theme</button>
+  <button class="btn" id="help" aria-label="Keyboard shortcuts">?</button>
+</header>
+<div class="alert" id="alert" role="alert" hidden></div>
+<main id="main">
+  <table id="prs" aria-describedby="counts">
+    <caption class="vh">Your pull requests, grouped by what they need</caption>
+    <thead><tr><th scope="col" class="t">Pull request</th><th scope="col" class="c-repo" style="width:9.5rem">Repository</th><th scope="col" style="width:7.75rem">Checks</th><th scope="col" style="width:10rem">Review</th>
+      <th scope="col" class="c-th r" style="width:4.25rem">Threads</th><th scope="col" style="width:6.75rem">Branch</th><th scope="col" class="c-act" style="width:13rem">Last activity</th><th scope="col" class="c-age r" style="width:3.25rem">Age</th><th scope="col" class="c-ops" style="width:13.75rem">Actions</th></tr></thead>
+    <tbody id="body"><tr class="skel"><td><i></i></td><td class="c-repo"><i></i></td><td><i></i></td><td><i></i></td><td class="c-th"></td><td><i></i></td><td class="c-act"><i></i></td><td class="c-age"></td><td class="c-ops"></td></tr>
+      <tr class="skel"><td><i></i></td><td class="c-repo"><i></i></td><td><i></i></td><td><i></i></td><td class="c-th"></td><td><i></i></td><td class="c-act"><i></i></td><td class="c-age"></td><td class="c-ops"></td></tr>
+      <tr class="skel"><td><i></i></td><td class="c-repo"><i></i></td><td><i></i></td><td><i></i></td><td class="c-th"></td><td><i></i></td><td class="c-act"><i></i></td><td class="c-age"></td><td class="c-ops"></td></tr></tbody>
+  </table>
+  <div id="boards"></div>
+  <div id="log"></div>
+</main>
+<footer class="mock">
+  <span>Mock-up B, fake data. Preview another state:</span>
+  <select data-preview aria-label="Preview state">
+    <option value="live">Normal</option><option value="loading">Loading</option><option value="empty">Empty</option>
+    <option value="error">Error</option><option value="stale">Stale data</option></select>
+</footer>
+<div class="toast" data-status role="status" aria-live="polite"></div>
+
+<script type="module">
+import * as S from '../shared.js';
+const $ = s => document.querySelector(s);
+const COLS = 9;
+const TYPE = { comment: 'Comment', review: 'Review', ci_failed: 'CI failed', ci_recovered: 'CI recovered', ci_passed: 'CI passed',
+  merged: 'Merged', closed: 'Closed', review_requested: 'Review requested', conflict: 'Conflict', stale_branch: 'Stale branch',
+  issue_assigned: 'Assigned', issue_status_changed: 'Status changed' };
+let state, events, mode, viewer, open = S.params.get('open');
+const byId = new Map();
+
+S.theme(); S.previewSelect();
+$('#help').onclick = S.showHelp;
+
+try {
+  ({ state, events, mode } = await S.load());
+  viewer = state.viewer.login;
+  for (const x of [...state.pullRequests, ...state.issues]) byId.set(x.id, x);
+  render();
+  S.clock(state, mode, s => {
+    $('#upd').textContent = s >= 180 ? `Stale: last update ${Math.floor(s / 60)} min ago` : `Updated ${s < 60 ? `${s} s` : `${Math.floor(s / 60)} min`} ago`;
+    $('#upd').classList.toggle('stale', s >= 180);
+  });
+} catch (e) {
+  $('#body').innerHTML = `<tr><td colspan="${COLS}" class="state"><strong>The fixture did not load</strong><p>${S.esc(e.message)}</p>
+    ${location.protocol === 'file:' ? '<p>Pages opened from disk cannot fetch JSON. Run <code>node mockups/serve.js</code> and open http://127.0.0.1:8000/b/.</p>' : ''}</td></tr>`;
+  $('#upd').textContent = 'Not loaded';
+}
+
+function render() {
+  const g = S.grouped(state.pullRequests);
+  S.badge(g.needs.length, 'Pull requests and issues');
+  $('#counts').innerHTML = `<strong>${g.needs.length}</strong> need you, ${g.waiting.length} waiting, ${g.ready.length} ready, ${g.draft.length} drafts`;
+  $('#alert').hidden = !state.errors.length;
+  $('#alert').innerHTML = state.errors.map(er => `<p><strong>GitHub did not answer.</strong> ${S.esc(er.message)}${state.pullRequests.length ? ' Rows below are from the last good poll.' : ''}</p>`).join('');
+  if (!state.pullRequests.length && !state.issues.length) {
+    $('#body').innerHTML = `<tr><td colspan="${COLS}" class="state">${mode === 'error'
+      ? '<strong>No rows: nothing loaded from GitHub</strong><p>Fix the problem in the red line above, then reload the page.</p>'
+      : '<strong>No open pull requests and no assigned issues</strong><p>Rows appear on the next poll after you open a pull request or someone assigns you an issue. Polls run every 60 seconds.</p>'}</td></tr>`;
+    $('#boards').innerHTML = ''; $('#log').innerHTML = '';
+    return;
+  }
+  $('#prs').querySelectorAll('tbody').forEach(t => t.remove());
+  $('#prs').insertAdjacentHTML('beforeend', S.GROUPS.map(([k, label]) => group(k, label, g[k])).join(''));
+  $('#boards').innerHTML = state.boards.map(board).join('');
+  $('#log').innerHTML = log();
+}
+
+function group(k, label, items) {
+  if (!items.length && k !== 'needs') return '';
+  return `<tbody class="g-${k}" id="g-${k}"><tr class="grp"><th colspan="${COLS}" scope="rowgroup">${label}<span>${items.length}</span></th></tr>
+    ${items.length ? items.map(row).join('') : `<tr><td colspan="${COLS}" class="dim">Nothing needs you right now.</td></tr>`}</tbody>`;
+}
+
+function row(pr) {
+  const la = pr.lastActivity, rv = pr.review, isOpen = pr.id === open;
+  const ci = `<span class="${{ failing: 'flag', pending: 'wait', passing: 'ok', none: 'dim' }[pr.ci.state]}">${S.icon[pr.ci.state]}${S.esc(S.ciText(pr))}</span>`;
+  const review = rv.decision === 'changes_requested' ? '<span class="flag">Changes requested</span>'
+    : rv.decision === 'approved' ? `<span class="ok">Approved</span> <span class="dim">${rv.approvals}</span>`
+    : rv.decision === 'review_required' ? `Waiting on <span class="dim">${S.esc(rv.pendingReviewers.join(', ') || 'anyone')}</span>`
+    : '<span class="dim">None</span>';
+  const branch = pr.mergeable === 'conflicting' ? '<span class="flag">Conflicts</span>'
+    : pr.behindBy >= 20 ? `<span class="flag">${pr.behindBy} behind</span>`
+    : pr.behindBy ? `${pr.behindBy} behind` : '<span class="dim">Up to date</span>';
+  const ops = pr.state !== 'open' ? '<span class="dim">Merged</span>' : `<span class="acts">${S.ACTIONS.map(a => {
+    const w = S.whyNot(pr, a);
+    return `<button data-act="${a.id}" data-pr="${S.esc(pr.id)}"${w ? ` disabled title="${S.esc(w)}"` : ''}>${a.label.split(' ')[0]}</button>`;
+  }).join('')}</span>`;
+  return `<tr class="pr${pr.draft ? ' draftrow' : ''}" data-row data-pr="${S.esc(pr.id)}" tabindex="0" aria-expanded="${isOpen}" aria-label="${S.esc(`${pr.title}. ${pr.id}. ${S.summary(pr)}`)}">
+    <td class="t" title="${S.esc(pr.title)}"><span class="title">${S.esc(pr.title)}</span><span class="repo2" translate="no">${S.esc(pr.repo.split('/')[1])} #${pr.number}</span></td>
+    <td class="c-repo" translate="no">${S.esc(pr.repo.split('/')[1])} <span class="dim">#${pr.number}</span></td>
+    <td>${ci}</td><td>${review}</td>
+    <td class="c-th r">${pr.unresolvedThreads ? pr.unresolvedThreads : '<span class="dim">0</span>'}</td>
+    <td>${branch}</td>
+    <td class="c-act"><span class="clip">${S.esc(S.actorName(la))}${la.isBot ? ' <span class="bot">(bot)</span>' : ''}: <span class="dim">${S.esc(la.excerpt)}</span></span></td>
+    <td class="c-age r"><time datetime="${la.at}">${S.ago(la.at)}</time></td>
+    <td class="c-ops">${ops}</td>
+  </tr>${isOpen ? more(pr) : ''}`;
+}
+
+function more(pr) {
+  const la = pr.lastActivity, rv = pr.review;
+  return `<tr class="more"><td colspan="${COLS}"><div class="more-grid">
+    <div><h3>${S.groupOf(pr) === 'needs' ? 'Why it needs you' : 'Status'}</h3>
+      <ul>${(S.groupOf(pr) === 'needs' ? S.reasons(pr) : [S.summary(pr)]).map(r => `<li>${S.esc(r)}</li>`).join('')}</ul>
+      ${pr.state === 'open' ? `<div class="acts">${S.ACTIONS.map(a => {
+        const w = S.whyNot(pr, a);
+        return `<button data-act="${a.id}" data-pr="${S.esc(pr.id)}"${w ? ' disabled' : ''}>${a.label} (${a.key})</button>`;
+      }).join('')}</div>
+      <p class="dim">${S.ACTIONS.map(a => [a, S.whyNot(pr, a)]).filter(([, w]) => w).map(([a, w]) => `${a.label}: ${S.esc(w)}.`).join(' ')}</p>` : ''}</div>
+    <div><h3>Branch and checks</h3>
+      <p><code translate="no">${S.esc(pr.headRef)}</code> into <code translate="no">${S.esc(pr.baseRef)}</code>, ${pr.behindBy} behind, ${pr.mergeable === 'conflicting' ? 'has conflicts' : pr.mergeable === 'clean' ? 'no conflicts' : 'mergeability unknown'}</p>
+      <p>${S.esc(S.ciText(pr))}${pr.ci.failedChecks.map(c => `<br><a href="${S.esc(c.url)}" target="_blank" rel="noopener">${S.esc(c.name)}</a>`).join('')}</p>
+      <p>${S.esc(S.reviewText(pr))}${rv.pendingReviewers.length ? `, requested from ${S.esc(rv.pendingReviewers.join(', '))}` : ''}; ${pr.unresolvedThreads} unresolved threads, ${pr.commentCount} comments</p>
+      <p>Linked: ${pr.linkedIssues.map(id => { const is = byId.get(id); return is ? `<a href="${S.esc(is.url)}" target="_blank" rel="noopener">#${is.number}</a> ${S.esc(is.title)} (${S.esc(is.board.status)})` : S.esc(id); }).join('; ') || 'no issues'}</p></div>
+    <div><h3>${S.esc(S.actorName(la))}${la.isBot ? ' (bot)' : ''}, ${S.ago(la.at)} ago</h3>
+      <blockquote>“${S.esc(la.excerpt)}”</blockquote>
+      <p><a href="${S.esc(la.url)}" target="_blank" rel="noopener">Open the comment on GitHub</a>, or <a href="${S.esc(pr.url)}" target="_blank" rel="noopener">the pull request</a>.</p></div>
+  </div></td></tr>`;
+}
+
+function board(b) {
+  const items = state.issues.filter(x => x.board.name === b.name);
+  return `<h2 class="section">${S.esc(b.name)}<span>${items.filter(x => x.state === 'open').length} open</span></h2>
+    <table class="board"><thead><tr>${b.statusOptions.map(st => `<th scope="col">${S.esc(st)}<span>${items.filter(x => x.board.status === st).length}</span></th>`).join('')}</tr></thead>
+    <tbody><tr>${b.statusOptions.map(st => `<td>${items.filter(x => x.board.status === st).map(is => `
+      <a class="issue${is.state === 'closed' ? ' closed' : ''}" data-row href="${S.esc(is.url)}" target="_blank" rel="noopener">
+        <span class="t">${S.esc(is.title)}</span>
+        <span class="m"><span translate="no">${S.esc(is.repo.split('/')[1])} #${is.number}</span>${is.linkedPrs.map(id => {
+          const pr = byId.get(id);
+          return pr ? `, PR #${pr.number} ${S.groupOf(pr) === 'needs' ? '<span class="flag">needs you</span>' : S.esc(S.GROUPS.find(([k]) => k === S.groupOf(pr))[1].toLowerCase())}` : '';
+        }).join('')}</span>
+      </a>`).join('') || '<span class="empty">None</span>'}</td>`).join('')}</tr></tbody></table>`;
+}
+
+function log() {
+  return `<h2 class="section">Event log<span>${events.length} events, newest first</span></h2>
+    <table class="log">
+    <thead><tr><th scope="col" style="width:6.5rem">Time</th><th scope="col" style="width:9rem">Event</th><th scope="col" style="width:11.5rem">Item</th><th scope="col" style="width:9.5rem">By</th><th scope="col" class="c-body">Detail</th><th scope="col" style="width:8rem">Notification</th></tr></thead>
+    <tbody>${events.map(ev => { const k = S.notifyKind(ev, viewer); return `<tr>
+      <td class="time"><time datetime="${ev.at}">${S.when(ev.at)}</time></td><td>${TYPE[ev.type] || S.esc(ev.type)}</td>
+      <td translate="no"><a href="${S.esc(ev.url)}" target="_blank" rel="noopener">${S.esc(ev.subject.split('/')[1])}</a></td>
+      <td>${S.esc(S.actorName(ev)) === 'GitHub' ? '<span class="dim">GitHub</span>' : S.esc(S.actorName(ev))}${ev.isBot ? ' <span class="bot">(bot)</span>' : ''}</td>
+      <td class="c-body dim">${S.esc(ev.body)}</td><td class="n-${k}">${S.NOTIFY_TEXT[k]}</td></tr>`; }).join('')}</tbody></table>
+    <p class="note">Banner rows raise a macOS notification. CI passing only updates the page, and your own actions never notify.</p>`;
+}
+
+function toggle(id) {
+  open = open === id ? null : id;
+  open ? S.params.set('open', open) : S.params.delete('open');
+  history.replaceState(null, '', `?${S.params}`.replace(/\?$/, location.pathname));
+  render();
+  document.querySelector(`tr.pr[data-pr="${CSS.escape(id)}"]`)?.focus();
+}
+
+document.addEventListener('click', e => {
+  const act = e.target.closest('[data-act]');
+  if (act) return S.act(byId.get(act.dataset.pr), S.ACTIONS.find(a => a.id === act.dataset.act), viewer);
+  const r = e.target.closest('tr.pr');
+  if (r && !e.target.closest('a')) toggle(r.dataset.pr);
+});
+S.keyNav({ onOpen: r => r.dataset.pr ? toggle(r.dataset.pr) : r.click(), onAction: (id, a) => S.act(byId.get(id), a, viewer) });
+</script>
+</body>
+</html>

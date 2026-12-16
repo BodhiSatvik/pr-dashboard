@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pull requests and issues</title>
+<style>
+/* C. Queue: one thing to do next, said in a sentence, with its action as the biggest button on the page.
+   Avenir Next (ships with macOS), cool grey-green neutrals, one deep green band. */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f4f6f4, #141715);
+  --surface: light-dark(#ffffff, #1b1f1c);
+  --text: light-dark(#17201a, #e3e9e4);
+  --muted: light-dark(#56625a, #97a39b);
+  --faint: light-dark(#a1aca4, #5a655e);
+  --rule: light-dark(#dce2dd, #2b322d);
+  --band: light-dark(#17362a, #1f3d31);
+  --band-text: #eff5f1;
+  --band-muted: #b4c8bb;
+  --red: light-dark(#b3261e, #ff7b72);
+  --amber: light-dark(#875200, #e9b44c);
+  --green: light-dark(#1d6b45, #5cc98c);
+  --hl: light-dark(#e9efe9, #232a25);
+  --font: "Avenir Next", "Avenir", system-ui, sans-serif;
+}
+:root[data-theme=light] { color-scheme: light; }
+:root[data-theme=dark] { color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 var(--font); -webkit-font-smoothing: antialiased; }
+a { color: inherit; text-underline-offset: 3px; text-decoration-color: var(--faint); }
+a:hover { text-decoration-color: currentColor; }
+button, select { font: inherit; color: inherit; }
+code { font: 12.5px ui-monospace, "SF Mono", Menlo, monospace; }
+.num, time { font-variant-numeric: tabular-nums; }
+:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.skip { position: absolute; left: -999px; }
+.skip:focus { left: 8px; top: 8px; z-index: 9; background: var(--bg); padding: 6px 10px; }
+.wrap { max-width: 1240px; margin: 0 auto; padding: 0 32px; }
+
+.top { border-bottom: 1px solid var(--rule); background: var(--bg); }
+.top .wrap { display: flex; align-items: center; gap: 16px; height: 52px; }
+.top h1 { margin: 0; font-size: 15px; font-weight: 600; }
+.top .who { color: var(--muted); }
+.spacer { flex: 1; }
+.upd { color: var(--muted); font-size: 13px; }
+.upd.stale { color: var(--amber); font-weight: 600; }
+.ghost { height: 30px; padding: 0 12px; border: 1px solid var(--rule); border-radius: 6px; background: var(--surface); cursor: pointer; }
+.ghost:hover { border-color: var(--faint); }
+.problem { border-bottom: 1px solid var(--rule); background: light-dark(#fbf1e2, #2c2412); }
+.problem p { margin: 0; padding: 10px 0; }
+.problem strong { color: var(--amber); }
+
+.next { background: var(--band); color: var(--band-text); }
+.next .wrap { padding-top: 28px; padding-bottom: 30px; }
+.next h2 { max-width: 46rem; margin: 0 0 6px; font-size: 26px; line-height: 1.2; font-weight: 600; letter-spacing: -.005em; }
+.next h2 a { text-decoration: none; }
+.next h2 a:hover { text-decoration: underline; text-decoration-color: var(--band-muted); }
+.next .where { margin: 0 0 14px; color: var(--band-muted); }
+.next .where code { color: var(--band-text); }
+.next .say { max-width: 46rem; margin: 0 0 20px; font-size: 16px; line-height: 1.55; }
+.next .say q { quotes: "“" "”"; }
+.do { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.do button { display: inline-flex; align-items: center; gap: 10px; height: 40px; padding: 0 16px; border: 1px solid rgb(255 255 255 / .38); border-radius: 6px; background: none; color: var(--band-text); font-weight: 500; cursor: pointer; }
+.do button:hover:not(:disabled) { border-color: var(--band-text); }
+.do button.primary { background: var(--band-text); border-color: var(--band-text); color: #17362a; font-weight: 600; }
+.do button:disabled { opacity: .45; cursor: not-allowed; }
+.do kbd { font: 11px ui-monospace, "SF Mono", Menlo, monospace; opacity: .7; }
+.do .pos { margin-left: auto; color: var(--band-muted); }
+.next.calm { background: var(--surface); color: var(--text); border-bottom: 1px solid var(--rule); }
+.next.calm .say, .next.calm h2 { color: var(--text); }
+.next.calm .where { color: var(--muted); }
+.next .skel { display: block; height: 14px; margin: 10px 0; width: 46%; border-radius: 3px; background: rgb(255 255 255 / .18); }
+.next .skel.t { height: 24px; width: 62%; }
+.sk { margin: 0; padding: 14px 0 12px; border-bottom: 1px solid var(--rule); }
+.sk::before, .sk::after { content: ""; display: block; width: 52%; height: 12px; border-radius: 3px; background: var(--rule); }
+.sk::after { width: 34%; height: 9px; margin-top: 8px; }
+
+.grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 48px; padding-top: 28px; padding-bottom: 40px; }
+section + section { margin-top: 32px; }
+h2.h { display: flex; align-items: baseline; gap: 8px; margin: 0 0 4px; padding-bottom: 8px; border-bottom: 1px solid var(--rule); font-size: 16px; font-weight: 600; }
+h2.h .num { color: var(--muted); font-weight: 400; font-size: 14px; }
+ol, ul { list-style: none; margin: 0; padding: 0; }
+.item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 20px; padding: 12px 0 13px; border-bottom: 1px solid var(--rule); }
+.item:focus-visible { outline-offset: -2px; background: var(--hl); }
+.item .t { font-size: 15px; font-weight: 600; line-height: 1.35; }
+.item .t a { text-decoration: none; }
+.item .t a:hover { text-decoration: underline; }
+.item .s { grid-column: 1; color: var(--muted); }
+.item .s strong { color: var(--text); font-weight: 500; }
+.item .a { grid-column: 2; grid-row: 1 / span 2; align-self: center; display: flex; gap: 8px; }
+.item .a button { height: 32px; padding: 0 12px; border: 1px solid var(--rule); border-radius: 6px; background: var(--surface); cursor: pointer; white-space: nowrap; }
+.item .a button:hover { border-color: var(--text); }
+.item .a button.primary { background: var(--text); border-color: var(--text); color: var(--bg); font-weight: 600; }
+.short .item { grid-template-columns: minmax(0, 1fr) auto; padding: 8px 0 9px; }
+.short .item .t { font-size: 14px; font-weight: 500; }
+.short .item .r { grid-column: 2; grid-row: 1; color: var(--muted); font-size: 13px; }
+.bad { color: var(--red); }
+.none { padding: 12px 0; color: var(--muted); }
+
+.board { margin-top: 18px; }
+.board h3 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+.board h3 .num { margin-left: 6px; color: var(--muted); font-weight: 400; }
+.cols { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 0 16px; }
+.col h4 { margin: 0; padding-bottom: 4px; border-bottom: 2px solid var(--text); font-size: 12.5px; font-weight: 600; }
+.col h4 .num { margin-left: 4px; color: var(--muted); font-weight: 400; }
+.col.zero h4 { border-bottom-color: var(--rule); color: var(--muted); }
+.col li { padding: 6px 0 7px; border-bottom: 1px solid var(--rule); font-size: 13px; line-height: 1.35; }
+.col li a { text-decoration: none; }
+.col li a:hover { text-decoration: underline; }
+.col li .m { display: block; color: var(--muted); font-size: 12px; }
+.col li.closed a { color: var(--muted); }
+
+.activity h2.h { font-size: 15px; }
+.activity li { display: grid; grid-template-columns: 4.4rem 1fr; gap: 0 10px; padding: 9px 0; border-bottom: 1px solid var(--rule); font-size: 13px; line-height: 1.4; }
+.activity time { color: var(--muted); white-space: nowrap; }
+.activity .b { grid-column: 2; color: var(--muted); }
+.activity .k { grid-column: 2; font-size: 12px; color: var(--muted); }
+.activity .k-notify { color: var(--text); font-weight: 600; }
+.activity li.day-row { display: block; padding: 0; border: 0; }
+.activity .day { display: block; padding: 14px 0 4px; font-weight: 600; font-size: 13px; border-bottom: 1px solid var(--rule); }
+.activity p.note { margin: 10px 0 0; color: var(--muted); font-size: 12.5px; }
+
+.mock { display: flex; gap: 12px; align-items: center; padding: 12px 0 16px; border-top: 1px dashed var(--faint); color: var(--muted); font-size: 13px; }
+.toast { position: fixed; left: 16px; bottom: 16px; z-index: 8; max-width: min(680px, calc(100vw - 32px)); padding: 10px 14px; border-radius: 6px; background: var(--text); color: var(--bg); font-size: 13px; }
+.toast:empty { display: none; }
+
+dialog { width: min(480px, calc(100vw - 32px)); padding: 0; border: 0; border-radius: 10px; background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgb(0 0 0 / .1), 0 20px 48px rgb(0 0 0 / .2); }
+dialog::backdrop { background: rgb(10 20 14 / .42); }
+dialog form { padding: 24px; }
+dialog h2 { margin: 0 0 8px; font-size: 19px; font-weight: 600; line-height: 1.25; }
+.confirm-pr { margin: 0 0 8px; font-weight: 500; }
+.confirm-detail, .confirm-request, .confirm-hint { margin: 0 0 14px; color: var(--muted); }
+.confirm-method { display: flex; flex-wrap: wrap; gap: 18px; margin: 0 0 14px; padding: 10px 12px 12px; border: 1px solid var(--rule); border-radius: 6px; }
+.confirm-body { display: grid; gap: 6px; margin-bottom: 4px; }
+.confirm-body textarea { font: 14px/1.45 var(--font); color: var(--text); background: var(--bg); border: 1px solid var(--rule); border-radius: 6px; padding: 10px; resize: vertical; }
+.confirm-buttons { display: flex; justify-content: flex-end; gap: 10px; }
+.confirm-buttons button { height: 36px; padding: 0 16px; border: 1px solid var(--rule); border-radius: 6px; background: var(--surface); cursor: pointer; }
+.confirm-go { background: var(--band) !important; border-color: var(--band) !important; color: var(--band-text); font-weight: 600; }
+.confirm-go.danger { background: var(--red) !important; border-color: var(--red) !important; color: #fff; }
+.keys { display: grid; grid-template-columns: 6rem 1fr; gap: 6px 12px; margin: 12px 0 18px; }
+.keys dd { margin: 0; color: var(--muted); }
+
+@media (max-width: 1100px) {
+  .grid { grid-template-columns: minmax(0, 1fr); gap: 36px; }
+}
+@media (max-width: 900px) {
+  .wrap { padding-left: 20px; padding-right: 20px; }
+  .top .who { display: none; }
+  .next h2 { font-size: 22px; }
+  .cols { overflow-x: auto; grid-template-columns: repeat(var(--n), minmax(8.5rem, 1fr)); }
+  .item { grid-template-columns: minmax(0, 1fr); }
+  .item .a { grid-column: 1; grid-row: auto; margin-top: 8px; }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#next">Skip to the next item</a>
+<header class="top"><div class="wrap">
+  <h1>Pull requests and issues</h1>
+  <span class="who" id="who"></span>
+  <span class="spacer"></span>
+  <span class="upd" id="upd" role="status">Loading…</span>
+  <button class="ghost" data-theme-toggle>Theme</button>
+  <button class="ghost" id="help" aria-label="Keyboard shortcuts">?</button>
+</div></header>
+<div class="problem" id="problem" role="alert" hidden></div>
+<section class="next" id="next" aria-label="Next item" aria-busy="true"><div class="wrap">
+  <span class="skel t"></span><span class="skel"></span><span class="skel"></span>
+</div></section>
+<div class="wrap grid">
+  <main id="queue"><h2 class="h">Also needs you</h2><p class="sk"></p><p class="sk"></p><p class="sk"></p></main>
+  <aside class="activity" id="activity" aria-label="Activity"></aside>
+</div>
+<div class="wrap"><footer class="mock">
+  <span>Mock-up C, fake data. Preview another state:</span>
+  <select data-preview aria-label="Preview state">
+    <option value="live">Normal</option><option value="loading">Loading</option><option value="empty">Empty</option>
+    <option value="error">Error</option><option value="stale">Stale data</option></select>
+</footer></div>
+<div class="toast" data-status role="status" aria-live="polite"></div>
+
+<script type="module">
+import * as S from '../shared.js';
+const $ = s => document.querySelector(s);
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const span = iso => S.ago(iso).replace(/(\d+)([smhd])/, (_, n, u) => plural(+n, { s: 'second', m: 'minute', h: 'hour', d: 'day' }[u]));
+let state, events, mode, viewer, g, at = 0;
+const byId = new Map();
+
+S.theme(); S.previewSelect();
+$('#help').onclick = S.showHelp;
+
+try {
+  ({ state, events, mode } = await S.load());
+  viewer = state.viewer.login;
+  $('#who').textContent = `${viewer} on github.example.com`;
+  for (const x of [...state.pullRequests, ...state.issues]) byId.set(x.id, x);
+  render();
+  S.clock(state, mode, s => {
+    $('#upd').textContent = s >= 180 ? `Last update ${Math.floor(s / 60)} min ago` : `Updated ${s < 60 ? `${s} s` : `${Math.floor(s / 60)} min`} ago`;
+    $('#upd').classList.toggle('stale', s >= 180);
+  });
+} catch (e) {
+  $('#next').innerHTML = `<div class="wrap"><h2>The fixture did not load</h2><p class="say">${S.esc(e.message)}</p>
+    ${location.protocol === 'file:' ? '<p class="say">Pages opened from disk cannot fetch JSON. Run <code>node mockups/serve.js</code> and open http://127.0.0.1:8000/c/.</p>' : ''}</div>`;
+  $('#upd').textContent = 'Not loaded';
+}
+$('#next').removeAttribute('aria-busy');
+
+// Plain-language account of why a PR needs you, from the fields the API gives.
+function sentence(pr) {
+  const la = pr.lastActivity, out = [];
+  const quote = la.excerpt + (/[.!?]$/.test(la.excerpt) ? '' : '.'); // the closing period sits inside the quote marks
+  const said = la.excerpt ? ` ${S.actorName(la)}${la.isBot ? ' (bot)' : ''} wrote <q>${S.esc(quote)}</q>` : '';
+  if (pr.ci.state === 'failing') out.push(`CI failed on ${S.esc(pr.ci.failedChecks.map(c => c.name).join(' and '))}, ${plural(pr.ci.failedChecks.length, 'check')} out of ${pr.ci.total}.${la.kind === 'ci' ? said : ''}`);
+  if (pr.review.decision === 'changes_requested') out.push(`Changes were requested ${la.kind === 'review' ? `by ${S.esc(la.actor)} ${span(la.at)} ago` : ''}, with ${plural(pr.unresolvedThreads, 'thread')} still open.${la.kind === 'review' ? said : ''}`);
+  if (pr.mergeable === 'conflicting') out.push(`${la.kind === 'other' ? `${S.esc(la.excerpt)}.` : `It has merge conflicts with ${S.esc(pr.baseRef)}.`} Resolve them locally and push; the dashboard cannot.`);
+  if (pr.behindBy >= 20) out.push(`The branch is ${pr.behindBy} commits behind ${S.esc(pr.baseRef)} and has not changed for ${span(pr.updatedAt)}.${pr.review.decision === 'approved' ? ' It is approved, so updating the branch is the last step before merging.' : ''}`);
+  else if (pr.behindBy && pr.mergeable !== 'conflicting') out.push(`It is ${plural(pr.behindBy, 'commit')} behind ${S.esc(pr.baseRef)}.`);
+  return out.join(' ');
+}
+
+function primary(pr) {
+  if (pr.ci.state === 'failing' && pr.allowed.rerunCi) return 'rerun-ci';
+  if (pr.review.decision === 'changes_requested') return 'reply';
+  if (pr.behindBy >= 20 && pr.allowed.updateBranch) return 'update-branch';
+  return pr.allowed.merge ? 'merge' : 'reply';
+}
+
+function render() {
+  g = S.grouped(state.pullRequests);
+  at = Math.min(at, Math.max(0, g.needs.length - 1));
+  S.badge(g.needs.length, 'Pull requests and issues');
+  $('#problem').hidden = !state.errors.length;
+  $('#problem').innerHTML = state.errors.map(er => `<div class="wrap"><p><strong>GitHub did not answer.</strong> ${S.esc(er.message)}${state.pullRequests.length ? ' What you see is from the last good update.' : ''}</p></div>`).join('');
+  renderNext();
+  if (!state.pullRequests.length && !state.issues.length) { $('#queue').innerHTML = ''; $('#activity').innerHTML = ''; return; }
+  const rest = g.needs.filter((_, i) => i !== at);
+  $('#queue').innerHTML = [
+    rest.length ? `<section><h2 class="h">Also needs you<span class="num">${rest.length}</span></h2><ol>${rest.map(full).join('')}</ol></section>` : '',
+    g.ready.length ? `<section><h2 class="h">Ready to merge<span class="num">${g.ready.length}</span></h2><ol>${g.ready.map(full).join('')}</ol></section>` : '',
+    short('Waiting on others', g.waiting, pr => `Waiting on ${S.esc(S.waitingOn(pr).join(' and '))}`),
+    short('Drafts', g.draft, pr => pr.ci.state === 'failing' ? `<span class="bad">CI failing</span>` : 'No checks yet'),
+    short('Merged or closed today', g.done, pr => `${pr.state === 'merged' ? 'Merged' : 'Closed'} by ${S.esc(pr.lastActivity.actor)} ${span(pr.lastActivity.at)} ago`),
+    `<section><h2 class="h">Boards<span class="num">${state.issues.filter(i => i.state === 'open').length} open issues</span></h2>${state.boards.map(board).join('')}</section>`,
+  ].join('');
+  $('#activity').innerHTML = activity();
+}
+
+function renderNext() {
+  const el = $('#next');
+  if (!state.pullRequests.length && !state.issues.length) {
+    el.className = 'next calm';
+    el.innerHTML = mode === 'error'
+      ? '<div class="wrap"><h2>Nothing to show until GitHub answers</h2><p class="say">The dashboard is running but could not read your pull requests. The message above says how to fix it. This page updates on the next poll after that.</p></div>'
+      : '<div class="wrap"><h2>No open pull requests and no assigned issues</h2><p class="say">When you open a pull request, or someone assigns you an issue on one of the two boards, it appears here within a minute.</p></div>';
+    return;
+  }
+  const pr = g.needs[at];
+  if (!pr) {
+    el.className = 'next calm';
+    el.innerHTML = `<div class="wrap"><h2>Nothing needs you right now</h2><p class="say">${plural(g.waiting.length, 'pull request')} ${g.waiting.length === 1 ? 'is' : 'are'} waiting on others and ${g.ready.length} ${g.ready.length === 1 ? 'is' : 'are'} ready to merge.</p></div>`;
+    return;
+  }
+  el.className = 'next';
+  const p = primary(pr);
+  const order = [p, ...['rerun-ci', 'update-branch', 'reply', 'merge'].filter(x => x !== p)];
+  el.innerHTML = `<div class="wrap">
+    <h2><a href="${S.esc(pr.url)}" target="_blank" rel="noopener">${S.esc(pr.title)}</a></h2>
+    <p class="where"><span translate="no">${S.esc(pr.repo)} #${pr.number}</span>, <code translate="no">${S.esc(pr.headRef)}</code> into <code translate="no">${S.esc(pr.baseRef)}</code></p>
+    <p class="say">${sentence(pr)}</p>
+    <div class="do">${order.map(id => S.ACTIONS.find(a => a.id === id)).filter(a => !S.whyNot(pr, a)).map(a =>
+      `<button data-act="${a.id}" data-pr="${S.esc(pr.id)}"${a.id === p ? ' class="primary"' : ''} aria-keyshortcuts="${a.key}">${a.id === 'rerun-ci' ? `Re-run ${plural(pr.ci.failedChecks.length, 'failed check')}` : a.label}<kbd>${a.key}</kbd></button>`).join('')}
+      ${g.needs.length > 1 ? `<button id="skip" aria-keyshortcuts="n">Next item<kbd>n</kbd></button>` : ''}
+      <span class="pos">${at + 1} of ${g.needs.length} needing you</span></div>
+  </div>`;
+}
+
+function full(pr) {
+  const p = primary(pr);
+  const ready = S.groupOf(pr) === 'ready';
+  const s = ready
+    ? `${pr.review.approvals === 1 ? 'Approved once' : `${pr.review.approvals} approvals`}, ${S.ciText(pr).toLowerCase()}${pr.behindBy ? `, ${plural(pr.behindBy, 'commit')} behind ${S.esc(pr.baseRef)}` : ''}.`
+    : sentence(pr);
+  return `<li class="item" data-row data-pr="${S.esc(pr.id)}" tabindex="0" aria-label="${S.esc(`${pr.title}. ${S.summary(pr)}`)}">
+    <span class="t"><a href="${S.esc(pr.url)}" target="_blank" rel="noopener" tabindex="-1">${S.esc(pr.title)}</a></span>
+    <span class="s"><strong translate="no">${S.esc(pr.repo.split('/')[1])} #${pr.number}</strong>. ${s}</span>
+    <span class="a"><button class="primary" data-act="${p}" data-pr="${S.esc(pr.id)}">${S.ACTIONS.find(a => a.id === p).label}</button></span>
+  </li>`;
+}
+
+function short(title, items, right) {
+  if (!items.length) return '';
+  return `<section class="short"><h2 class="h">${title}<span class="num">${items.length}</span></h2><ol>${items.map(pr => `
+    <li class="item" data-row data-pr="${S.esc(pr.id)}" tabindex="0" aria-label="${S.esc(`${pr.title}. ${S.summary(pr)}`)}">
+      <span class="t"><a href="${S.esc(pr.url)}" target="_blank" rel="noopener" tabindex="-1">${S.esc(pr.title)}</a></span>
+      <span class="r">${right(pr)}</span>
+      <span class="s" translate="no">${S.esc(pr.repo.split('/')[1])} #${pr.number}</span>
+    </li>`).join('')}</ol></section>`;
+}
+
+function board(b) {
+  const items = state.issues.filter(x => x.board.name === b.name);
+  return `<div class="board"><h3>${S.esc(b.name)}<span class="num">${items.length}</span></h3><div class="cols" style="--n:${b.statusOptions.length}">
+    ${b.statusOptions.map(st => {
+      const col = items.filter(x => x.board.status === st);
+      return `<div class="col${col.length ? '' : ' zero'}"><h4>${S.esc(st)}<span class="num">${col.length}</span></h4><ul>${col.map(is => {
+        const pr = byId.get(is.linkedPrs[0]);
+        const prNote = pr ? `, PR #${pr.number}${S.groupOf(pr) === 'needs' ? ' <span class="bad">needs you</span>' : ''}` : '';
+        return `<li class="${is.state === 'closed' ? 'closed' : ''}"><a href="${S.esc(is.url)}" target="_blank" rel="noopener" data-row>${S.esc(is.title)}</a>
+          <span class="m"><span translate="no">#${is.number}</span>${prNote}</span></li>`;
+      }).join('')}</ul></div>`;
+    }).join('')}</div></div>`;
+}
+
+function activity() {
+  if (!events.length) return '<h2 class="h">Activity</h2><p class="none">Nothing has happened yet today.</p>';
+  let day = '';
+  const rows = events.map(ev => {
+    const d = new Date(ev.at).toLocaleDateString([], { weekday: 'long' });
+    const head = d !== day ? `<li class="day-row"><span class="day">${(day = d) === new Date().toLocaleDateString([], { weekday: 'long' }) ? 'Today' : d}</span></li>` : '';
+    const k = S.notifyKind(ev, viewer);
+    return `${head}<li><time datetime="${ev.at}">${S.clockTime(ev.at)}</time><span><a href="${S.esc(ev.url)}" target="_blank" rel="noopener">${S.esc(ev.title)}</a></span>
+      <span class="b">${S.esc(ev.body)}</span><span class="k k-${k}">${{ notify: 'Notified you', page: 'Shown here only', self: 'Your action, no notification' }[k]}</span></li>`;
+  }).join('');
+  return `<h2 class="h">Activity<span class="num">${events.length}</span></h2><ol>${rows}</ol>
+    <p class="note">CI passing updates this page without a notification. Your own actions never notify.</p>`;
+}
+
+document.addEventListener('click', e => {
+  const act = e.target.closest('[data-act]');
+  if (act) return S.act(byId.get(act.dataset.pr), S.ACTIONS.find(a => a.id === act.dataset.act), viewer);
+  if (e.target.closest('#skip')) { at = (at + 1) % g.needs.length; render(); $('#skip')?.focus(); }
+});
+S.keyNav({
+  onOpen: r => (r.matches('a') ? r : r.querySelector('a') || r).click(),
+  onAction: (id, a) => S.act(byId.get(id), a, viewer),
+  onKey: k => {
+    if (k === 'n' && g?.needs.length > 1) { at = (at + 1) % g.needs.length; render(); }
+    else if (g?.needs[at] && S.ACTIONS.some(a => a.key === k)) S.act(g.needs[at], S.ACTIONS.find(a => a.key === k), viewer);
+  },
+});
+</script>
+</body>
+</html>

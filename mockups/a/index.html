@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pull requests and issues</title>
+<style>
+/* A. Inbox: a Mac-style three-pane window. SF Pro, macOS neutrals, Apple's darker accessible status colours. */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#ffffff, #1e1e1e);
+  --side: light-dark(#f2f2f4, #262628);
+  --insp: light-dark(#f7f7f9, #232325);
+  --text: light-dark(#1d1d1f, #f5f5f7);
+  --muted: light-dark(#6e6e73, #a1a1a6);
+  --faint: light-dark(#aeaeb2, #636366);
+  --sep: light-dark(#e3e3e8, #38383a);
+  --sel: light-dark(#e4e4ea, #3a3a3d);
+  --hover: light-dark(#f6f6f8, #252527);
+  --red: light-dark(#d70015, #ff6961);
+  --orange: light-dark(#c93400, #ffb340);
+  --green: light-dark(#248a3d, #30d158);
+  --yellow: light-dark(#a05a00, #ffd426);
+  --bar: 48px;
+}
+:root[data-theme=light] { color-scheme: light; }
+:root[data-theme=dark] { color-scheme: dark; }
+* { box-sizing: border-box; }
+html { scroll-padding-top: calc(var(--bar) + 36px); }
+body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.38 system-ui, -apple-system, sans-serif; -webkit-font-smoothing: antialiased; }
+a { color: inherit; }
+button, select { font: inherit; color: inherit; }
+code { font: 12px ui-monospace, "SF Mono", Menlo, monospace; }
+.num, time { font-variant-numeric: tabular-nums; }
+:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
+.skip { position: absolute; left: -999px; }
+.skip:focus { left: 8px; top: 8px; z-index: 9; background: var(--bg); padding: 6px 10px; }
+
+.toolbar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 12px; height: var(--bar); padding: 0 12px 0 16px; background: var(--side); border-bottom: 1px solid var(--sep); }
+.toolbar h1 { margin: 0; font-size: 13px; font-weight: 600; }
+.toolbar .host { color: var(--muted); }
+.toolbar .spacer { flex: 1; }
+.upd { color: var(--muted); }
+.upd.stale { color: var(--yellow); font-weight: 600; }
+.tb { height: 28px; padding: 0 10px; border: 1px solid var(--sep); border-radius: 6px; background: var(--bg); cursor: pointer; }
+.tb:hover { border-color: var(--faint); }
+.banner { padding: 8px 16px; border-bottom: 1px solid var(--sep); background: light-dark(#fff6e0, #33290f); }
+.banner p { margin: 0; }
+.banner strong { color: var(--yellow); }
+
+.app { display: grid; grid-template-columns: 216px minmax(0, 1fr) 392px; align-items: start; }
+.side, .detail { position: sticky; top: var(--bar); height: calc(100vh - var(--bar)); overflow-y: auto; overscroll-behavior: contain; }
+.side { background: var(--side); border-right: 1px solid var(--sep); padding: 12px 8px; }
+.side h2 { margin: 14px 8px 4px; font-size: 11.5px; font-weight: 600; color: var(--muted); }
+.side h2:first-child { margin-top: 0; }
+.side a, .jump a { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 8px; border-radius: 5px; text-decoration: none; }
+.side a:hover { background: var(--sel); }
+.side a .num, .jump a .num { margin-left: auto; color: var(--muted); }
+.side a.hot .num, .jump a.hot .num { color: var(--orange); font-weight: 600; }
+.jump { display: none; gap: 4px; padding: 6px 12px; border-bottom: 1px solid var(--sep); overflow-x: auto; background: var(--side); }
+.jump a { white-space: nowrap; }
+.jump a .num { margin-left: 6px; }
+
+.mark { flex: none; display: inline-block; width: 8px; height: 8px; }
+.g-needs .mark, .mark.g-needs { background: var(--orange); }
+.g-waiting .mark, .mark.g-waiting { border: 1.5px solid var(--muted); border-radius: 50%; }
+.g-ready .mark, .mark.g-ready { background: var(--green); border-radius: 50%; }
+.g-draft .mark, .mark.g-draft { border: 1.5px dashed var(--muted); border-radius: 50%; }
+.g-done .mark, .mark.g-done { width: 7px; height: 7px; background: var(--faint); transform: rotate(45deg); }
+
+.list { min-width: 0; padding-bottom: 40px; }
+.list h2 { position: sticky; top: var(--bar); z-index: 2; display: flex; gap: 8px; align-items: baseline; margin: 0; padding: 14px 16px 6px; background: var(--bg); border-bottom: 1px solid var(--sep); font-size: 13px; font-weight: 600; }
+.list h2 .num { color: var(--muted); font-weight: 400; }
+ul { list-style: none; margin: 0; padding: 0; }
+.none { margin: 0; padding: 10px 16px 12px 38px; color: var(--muted); }
+
+.row { display: grid; grid-template-columns: 8px minmax(0, 1fr) 7.75rem 9rem 8rem; column-gap: 14px; row-gap: 1px; align-items: baseline; padding: 8px 16px; border-bottom: 1px solid var(--sep); cursor: default; }
+.row:hover { background: var(--hover); }
+.row.sel { background: var(--sel); }
+.row > * { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .mark { grid-row: 1; align-self: center; }
+.row .title { font-weight: 500; }
+.row .l2 { grid-row: 2; color: var(--muted); font-size: 12px; }
+.row .c2 { grid-column: 2; } .row .c3 { grid-column: 3; } .row .c4 { grid-column: 4; } .row .c5 { grid-column: 5; }
+.row .repo { color: var(--text); margin-right: 8px; }
+.g-needs .why { color: var(--orange); }
+.row .right { text-align: right; }
+.i { width: 12px; height: 12px; vertical-align: -1px; margin-right: 5px; }
+.ci-failing { color: var(--red); }
+.ci-pending { color: var(--yellow); }
+.ci-passing .i { color: var(--green); }
+.ci-none { color: var(--muted); }
+.i-pending { animation: spin 1.2s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .i-pending { animation: none; } }
+.rv-changes_requested { color: var(--orange); }
+.rv-approved { color: var(--green); }
+.bot { margin-left: 5px; padding: 0 4px; border: 1px solid var(--sep); border-radius: 3px; font-size: 10.5px; color: var(--muted); }
+
+.board h2 { margin-top: 20px; }
+.cols { display: grid; grid-template-columns: repeat(var(--n), minmax(9rem, 1fr)); overflow-x: auto; }
+.col { min-width: 0; border-right: 1px solid var(--sep); }
+.col:last-child { border-right: 0; }
+.col h3 { margin: 0; padding: 8px 12px 6px; font-size: 12px; font-weight: 600; }
+.col h3 .num { margin-left: 5px; color: var(--muted); font-weight: 400; }
+.issue { padding: 7px 12px 8px; border-top: 1px solid var(--sep); cursor: default; }
+.issue:hover { background: var(--hover); }
+.issue.sel { background: var(--sel); }
+.issue .t { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.issue .m { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; margin-top: 3px; font-size: 12px; color: var(--muted); }
+.issue .m span { display: inline-flex; align-items: center; gap: 5px; }
+.issue.closed .t { color: var(--muted); }
+.col .none { padding: 7px 12px; font-size: 12px; }
+
+.detail { background: var(--insp); border-left: 1px solid var(--sep); }
+.tabs { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 4px; height: 40px; padding: 0 12px; background: var(--insp); border-bottom: 1px solid var(--sep); }
+.tabs button { height: 28px; padding: 0 10px; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: pointer; }
+.tabs button[aria-selected=true] { background: var(--sel); color: var(--text); font-weight: 600; }
+.tabs .close { display: none; margin-left: auto; }
+.pane { padding: 16px 20px 32px; }
+.pane h2 { margin: 0 0 4px; font-size: 16px; line-height: 1.3; font-weight: 600; }
+.pane h2 a { text-decoration: none; }
+.pane h2 a:hover { text-decoration: underline; }
+.where { margin: 0 0 14px; color: var(--muted); }
+.reasons { margin: 0 0 14px; }
+.reasons li { display: flex; gap: 8px; align-items: baseline; padding: 2px 0; }
+.reasons .mark { transform: translateY(-1px); }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.actions button { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 10px; border: 1px solid light-dark(#cfcfd4, #48484a); border-radius: 6px; background: var(--bg); cursor: pointer; }
+.actions button:hover:not(:disabled) { border-color: var(--text); }
+.actions button.primary { background: var(--text); border-color: var(--text); color: var(--bg); font-weight: 600; }
+.actions button:disabled { background: none; color: var(--faint); cursor: not-allowed; }
+kbd { font: 10.5px ui-monospace, "SF Mono", Menlo, monospace; color: inherit; opacity: .7; }
+.blocked { margin: 8px 0 16px; color: var(--muted); font-size: 12px; }
+.facts { display: grid; grid-template-columns: 5.75rem 1fr; gap: 7px 12px; margin: 0 0 16px; padding-top: 14px; border-top: 1px solid var(--sep); }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.facts .sub { display: block; color: var(--muted); }
+.last { margin: 0; padding-top: 14px; border-top: 1px solid var(--sep); }
+.last figcaption { margin-bottom: 6px; color: var(--muted); }
+.last figcaption strong { color: var(--text); font-weight: 600; }
+.last blockquote { margin: 0 0 8px; font-size: 13.5px; }
+.labels { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; padding: 0; }
+.labels li { padding: 1px 6px; border: 1px solid var(--sep); border-radius: 4px; font-size: 12px; color: var(--muted); }
+.feed li { display: grid; grid-template-columns: 4.6rem 1fr; gap: 2px 10px; padding: 9px 0; border-bottom: 1px solid var(--sep); }
+.feed time { color: var(--muted); }
+.feed p { margin: 0; grid-column: 2; }
+.feed .eb { color: var(--muted); }
+.feed .k { font-size: 12px; color: var(--muted); }
+.feed .k-notify { color: var(--orange); }
+.feed a { text-decoration: none; }
+.feed a:hover { text-decoration: underline; }
+.hint { margin: 14px 0 0; color: var(--muted); font-size: 12px; }
+
+.skel { padding: 10px 16px; border-bottom: 1px solid var(--sep); }
+.skel i { display: block; width: 58%; height: 10px; margin: 4px 0 7px 22px; border-radius: 3px; background: var(--sep); }
+.skel i + i { width: 32%; margin-bottom: 4px; }
+.state { padding: 56px 40px; max-width: 36rem; }
+.state h2 { position: static; margin: 0 0 6px; padding: 0; border: 0; font-size: 15px; }
+.state p { margin: 0 0 12px; color: var(--muted); }
+
+.mock { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; padding: 10px 16px; border-top: 1px dashed var(--faint); color: var(--muted); font-size: 12px; }
+.toast { position: fixed; left: 16px; bottom: 16px; z-index: 8; max-width: min(640px, calc(100vw - 32px)); padding: 9px 12px; border-radius: 6px; background: var(--text); color: var(--bg); font-size: 12px; }
+.toast:empty { display: none; }
+
+dialog { width: min(460px, calc(100vw - 32px)); padding: 0; border: 1px solid var(--sep); border-radius: 10px; background: var(--bg); color: var(--text); box-shadow: 0 1px 2px rgb(0 0 0 / .12), 0 16px 40px rgb(0 0 0 / .18); }
+dialog::backdrop { background: rgb(0 0 0 / .28); }
+dialog form { padding: 20px; }
+dialog h2 { margin: 0 0 6px; font-size: 15px; }
+.confirm-pr { margin: 0 0 8px; font-weight: 500; }
+.confirm-detail, .confirm-request, .confirm-hint { margin: 0 0 12px; color: var(--muted); }
+.confirm-method { display: flex; gap: 16px; margin: 0 0 12px; padding: 8px 10px 10px; border: 1px solid var(--sep); border-radius: 6px; }
+.confirm-method legend { padding: 0 4px; color: var(--muted); }
+.confirm-body { display: grid; gap: 6px; margin-bottom: 4px; }
+.confirm-body textarea { font: 13px/1.4 system-ui, sans-serif; color: var(--text); background: var(--insp); border: 1px solid var(--sep); border-radius: 6px; padding: 8px; resize: vertical; }
+.confirm-hint { font-size: 12px; }
+.confirm-buttons { display: flex; justify-content: flex-end; gap: 8px; }
+.confirm-buttons button { height: 30px; padding: 0 14px; border: 1px solid light-dark(#cfcfd4, #48484a); border-radius: 6px; background: var(--bg); cursor: pointer; }
+.confirm-go { background: var(--text) !important; border-color: var(--text) !important; color: var(--bg); font-weight: 600; }
+.confirm-go.danger { background: var(--red) !important; border-color: var(--red) !important; color: #fff; }
+.keys { display: grid; grid-template-columns: 5.5rem 1fr; gap: 6px 12px; margin: 12px 0 18px; }
+.keys dt kbd { font-size: 12px; opacity: 1; }
+.keys dd { margin: 0; color: var(--muted); }
+
+@media (max-width: 1240px) {
+  .app { grid-template-columns: minmax(0, 1fr) 380px; }
+  .side { display: none; }
+  .jump { display: flex; position: sticky; top: var(--bar); z-index: 4; }
+  html { scroll-padding-top: calc(var(--bar) + 80px); }
+  .list h2 { top: calc(var(--bar) + 41px); }
+}
+@media (max-width: 1000px) {
+  .app { grid-template-columns: minmax(0, 1fr); }
+  .detail { position: fixed; z-index: 6; top: var(--bar); right: 0; width: min(420px, 100vw); visibility: hidden; transform: translateX(100%); transition: transform .18s ease-out, visibility .18s; box-shadow: -1px 0 0 var(--sep), -16px 0 40px rgb(0 0 0 / .16); }
+  .detail.open { visibility: visible; transform: none; }
+  .tabs .close { display: inline-block; }
+  .row { grid-template-columns: 8px minmax(0, 1fr) 7.5rem 6.5rem; }
+  .row .c5 { grid-column: 4; }
+  .row .rvcol { display: none; }
+  .toolbar .host { display: none; }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#list">Skip to the list</a>
+<header class="toolbar">
+  <h1>Pull requests and issues</h1>
+  <span class="host"><span id="who">…</span> on github.example.com</span>
+  <span class="spacer"></span>
+  <span class="upd" id="upd" role="status">Loading…</span>
+  <button class="tb" data-theme-toggle>Theme</button>
+  <button class="tb" id="help" aria-label="Keyboard shortcuts">?</button>
+</header>
+<div class="banner" id="banner" role="alert" hidden></div>
+<nav class="jump" id="jump" aria-label="Sections"></nav>
+<div class="app">
+  <nav class="side" id="side" aria-label="Sections"></nav>
+  <main class="list" id="list" aria-busy="true">
+    <h2>Needs you</h2><div class="skel"><i></i><i></i></div><div class="skel"><i></i><i></i></div><div class="skel"><i></i><i></i></div>
+    <h2>Waiting</h2><div class="skel"><i></i><i></i></div><div class="skel"><i></i><i></i></div>
+  </main>
+  <aside class="detail" id="detail" aria-label="Inspector">
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tab-detail" aria-selected="true">Details</button>
+      <button role="tab" id="tab-activity" aria-selected="false">Activity</button>
+      <button class="tb close" id="close">Close</button>
+    </div>
+    <div class="pane" id="pane" role="tabpanel"></div>
+  </aside>
+</div>
+<footer class="mock">
+  <span>Mock-up A, fake data. Preview another state:</span>
+  <select data-preview aria-label="Preview state">
+    <option value="live">Normal</option><option value="loading">Loading</option><option value="empty">Empty</option>
+    <option value="error">Error</option><option value="stale">Stale data</option></select>
+</footer>
+<div class="toast" data-status role="status" aria-live="polite"></div>
+
+<script type="module">
+import * as S from '../shared.js';
+const $ = s => document.querySelector(s);
+const KIND = { comment: 'commented', review: 'reviewed', push: 'pushed', ci: 'CI run', merge: 'merged', other: 'updated' };
+let state, events, mode, viewer, selected = S.params.get('item'), tab = 'detail';
+const byId = new Map();
+
+S.theme(); S.previewSelect();
+$('#help').onclick = S.showHelp;
+
+try {
+  ({ state, events, mode } = await S.load());
+  viewer = state.viewer.login;
+  $('#who').textContent = viewer;
+  for (const x of [...state.pullRequests, ...state.issues]) byId.set(x.id, x);
+  const g = S.grouped(state.pullRequests);
+  if (!byId.has(selected)) selected = (g.needs[0] || g.waiting[0] || state.pullRequests[0] || state.issues[0])?.id;
+  S.badge(g.needs.length, 'Pull requests and issues');
+  render();
+  S.clock(state, mode, s => {
+    $('#upd').textContent = `Updated ${s < 60 ? `${s} s` : `${Math.floor(s / 60)} min`} ago${s >= 180 ? ', data may be out of date' : ''}`;
+    $('#upd').classList.toggle('stale', s >= 180);
+  });
+} catch (e) {
+  $('#list').innerHTML = `<div class="state"><h2>The fixture did not load</h2><p>${S.esc(e.message)}</p>
+    ${location.protocol === 'file:' ? '<p>Pages opened from disk cannot fetch JSON. Run <code>node mockups/serve.js</code> and open http://127.0.0.1:8000/a/.</p>' : ''}</div>`;
+  $('#upd').textContent = 'Not loaded';
+}
+$('#list').removeAttribute('aria-busy');
+
+function nav(g) {
+  const pr = S.GROUPS.filter(([k]) => g[k].length || k === 'needs').map(([k, label]) =>
+    `<a href="#g-${k}"${k === 'needs' && g[k].length ? ' class="hot"' : ''}><span class="mark g-${k}" aria-hidden="true"></span>${label}<span class="num">${g[k].length}</span></a>`).join('');
+  const boards = state.boards.map((b, i) =>
+    `<a href="#board-${i}">${S.esc(b.name)}<span class="num">${state.issues.filter(x => x.board.name === b.name && x.state === 'open').length}</span></a>`).join('');
+  $('#side').innerHTML = `<h2>Pull requests</h2>${pr}<h2>Boards</h2>${boards}<h2>Activity</h2><a href="#" id="side-activity">Recent events<span class="num">${events.length}</span></a>`;
+  $('#jump').innerHTML = pr.replace(/<a href="#g-done"[^]*?<\/a>/, '') + boards;
+  $('#side-activity').onclick = e => { e.preventDefault(); showTab('activity'); };
+}
+
+function render() {
+  const g = S.grouped(state.pullRequests);
+  nav(g);
+  $('#banner').hidden = !state.errors.length;
+  $('#banner').innerHTML = state.errors.map(er => `<p><strong>GitHub did not answer.</strong> ${S.esc(er.message)}${state.pullRequests.length ? ' The list shows the last data that loaded.' : ''}</p>`).join('');
+  if (!state.pullRequests.length && !state.issues.length) {
+    $('#list').innerHTML = mode === 'error'
+      ? `<div class="state"><h2>Nothing loaded yet</h2><p>The dashboard is running but could not read from GitHub. Fix the problem in the banner above, then reload.</p><p><button class="tb" onclick="location.reload()">Reload</button></p></div>`
+      : `<div class="state"><h2>No open pull requests and no assigned issues</h2><p>Pull requests you open, and issues assigned to you on the two boards, appear here on the next poll. The dashboard polls every 60 seconds.</p></div>`;
+    $('#pane').innerHTML = '<p class="where">Nothing to show.</p>';
+    return;
+  }
+  $('#list').innerHTML = S.GROUPS.map(([k, label]) => group(k, label, g[k])).join('') + state.boards.map(board).join('');
+  renderPane();
+}
+
+function group(k, label, items) {
+  if (!items.length && k !== 'needs') return '';
+  return `<section class="g-${k}" id="g-${k}" aria-label="${label}"><h2>${label}<span class="num">${items.length}</span></h2>
+    ${items.length ? `<ul>${items.map(row).join('')}</ul>` : '<p class="none">Nothing needs you right now.</p>'}</section>`;
+}
+
+function row(pr) {
+  const g = S.groupOf(pr), la = pr.lastActivity;
+  const branch = pr.mergeable === 'conflicting' ? 'Conflicts' : pr.behindBy ? `${pr.behindBy} behind ${pr.baseRef}` : 'Up to date';
+  const rv = pr.review;
+  const who = [rv.approvals && rv.decision === 'review_required' ? `${rv.approvals} approved` : '',
+    rv.decision === 'review_required' ? rv.pendingReviewers.join(', ') : '',
+    pr.unresolvedThreads ? `${pr.unresolvedThreads} unresolved` : ''].filter(Boolean).join(', ') || `${pr.commentCount} comments`;
+  return `<li class="row g-${g}${pr.id === selected ? ' sel' : ''}" data-row data-id="${S.esc(pr.id)}" data-pr="${S.esc(pr.id)}" tabindex="0"
+      aria-label="${S.esc(`${pr.title}. ${pr.id}. ${S.summary(pr)}`)}">
+    <span class="mark" aria-hidden="true"></span>
+    <span class="title">${S.esc(pr.title)}</span>
+    <span class="c3 ci-${pr.ci.state}">${S.icon[pr.ci.state]}${S.esc(S.ciText(pr))}</span>
+    <span class="c4 rvcol rv-${rv.decision}">${{ approved: 'Approved', changes_requested: 'Changes requested', review_required: 'Review required', none: 'No review' }[rv.decision]}</span>
+    <span class="c5 right">${S.esc(S.actorName(la))}${la.isBot ? '<span class="bot">bot</span>' : ''}</span>
+    <span class="l2 c2"><span class="repo" translate="no">${S.esc(pr.repo.split('/')[1])} #${pr.number}</span><span class="why">${S.esc(S.summary(pr))}</span></span>
+    <span class="l2 c3">${S.esc(branch)}</span>
+    <span class="l2 c4 rvcol">${S.esc(who)}</span>
+    <span class="l2 c5 right"><time datetime="${la.at}">${S.ago(la.at)} ago</time></span>
+  </li>`;
+}
+
+function board(b, i) {
+  const items = state.issues.filter(x => x.board.name === b.name);
+  return `<section class="board" id="board-${i}" aria-label="${S.esc(b.name)} board"><h2>${S.esc(b.name)}<span class="num">${items.length}</span></h2>
+    <div class="cols" style="--n:${b.statusOptions.length}">${b.statusOptions.map(st => {
+      const col = items.filter(x => x.board.status === st);
+      return `<div class="col"><h3>${S.esc(st)}<span class="num">${col.length}</span></h3><ul>${col.map(is => `
+        <li class="issue${is.state === 'closed' ? ' closed' : ''}${is.id === selected ? ' sel' : ''}" data-row data-id="${S.esc(is.id)}" tabindex="0" aria-label="${S.esc(`${is.title}. ${is.id}. ${st}`)}">
+          <span class="t">${S.esc(is.title)}</span>
+          <span class="m"><span translate="no">${S.esc(is.repo.split('/')[1])} #${is.number}</span>${is.linkedPrs.map(id => {
+            const pr = byId.get(id);
+            return pr ? `<span><span class="mark g-${S.groupOf(pr)}" aria-hidden="true"></span>PR #${pr.number}</span>` : '';
+          }).join('')}</span>
+        </li>`).join('') || '<li class="none">None</li>'}</ul></div>`;
+    }).join('')}</div></section>`;
+}
+
+function link(id, text) { return `<a href="?item=${encodeURIComponent(id)}" data-goto="${S.esc(id)}">${S.esc(text)}</a>`; }
+
+function primary(pr) {
+  if (pr.ci.state === 'failing' && pr.allowed.rerunCi) return 'rerun-ci';
+  if (pr.review.decision === 'changes_requested') return 'reply';
+  if (pr.behindBy >= 20 && pr.allowed.updateBranch) return 'update-branch';
+  return pr.allowed.merge ? 'merge' : '';
+}
+
+function prPane(pr) {
+  const g = S.groupOf(pr), la = pr.lastActivity, p = primary(pr);
+  const lines = g === 'needs' ? S.reasons(pr) : [S.summary(pr)];
+  const blocked = pr.state === 'open' ? S.ACTIONS.map(a => [a, S.whyNot(pr, a)]).filter(([, w]) => w) : [];
+  return `<h2><a href="${S.esc(pr.url)}" target="_blank" rel="noopener">${S.esc(pr.title)}</a></h2>
+    <p class="where"><span translate="no">${S.esc(pr.repo)}</span> #${pr.number}${pr.draft ? ', draft' : ''}</p>
+    <ul class="reasons g-${g}">${lines.map(r => `<li><span class="mark" aria-hidden="true"></span>${S.esc(r)}</li>`).join('')}</ul>
+    ${pr.state === 'open' ? `<div class="actions">${S.ACTIONS.map(a => {
+      const w = S.whyNot(pr, a);
+      return `<button data-act="${a.id}"${a.id === p ? ' class="primary"' : ''}${w ? ' disabled' : ''} aria-keyshortcuts="${a.key}">${a.label}<kbd>${a.key}</kbd></button>`;
+    }).join('')}</div>
+    <ul class="blocked">${blocked.map(([a, w]) => `<li>${a.label}: ${S.esc(w)}</li>`).join('')}</ul>` : ''}
+    <dl class="facts">
+      <dt>Branch</dt><dd><code translate="no">${S.esc(pr.headRef)}</code> into <code translate="no">${S.esc(pr.baseRef)}</code>
+        <span class="sub">${pr.behindBy ? `${pr.behindBy} commits behind` : 'Up to date'}, ${pr.mergeable === 'conflicting' ? 'has conflicts' : pr.mergeable === 'clean' ? 'no conflicts' : 'mergeability unknown'}</span></dd>
+      <dt>Checks</dt><dd class="ci-${pr.ci.state}">${S.icon[pr.ci.state]}${S.esc(S.ciText(pr))}${pr.ci.failedChecks.map(c =>
+        `<span class="sub"><a href="${S.esc(c.url)}" target="_blank" rel="noopener">${S.esc(c.name)}</a></span>`).join('')}</dd>
+      <dt>Review</dt><dd>${S.esc(S.reviewText(pr))}${pr.review.pendingReviewers.length ? `<span class="sub">Requested from ${S.esc(pr.review.pendingReviewers.join(', '))}</span>` : ''}</dd>
+      <dt>Threads</dt><dd>${pr.unresolvedThreads} unresolved, ${pr.commentCount} comments</dd>
+      <dt>Issues</dt><dd>${pr.linkedIssues.map(id => { const is = byId.get(id); return is
+        ? `${link(id, `#${is.number} ${is.title}`)}<span class="sub">${S.esc(is.board.name)}: ${S.esc(is.board.status)}</span>` : S.esc(id); }).join('') || 'None linked'}</dd>
+      <dt>Opened</dt><dd><time datetime="${pr.createdAt}">${S.ago(pr.createdAt)} ago</time></dd>
+    </dl>
+    <figure class="last"><figcaption><strong>${S.esc(S.actorName(la))}</strong>${la.isBot ? '<span class="bot">bot</span>' : ''} ${KIND[la.kind]} <time datetime="${la.at}">${S.ago(la.at)} ago</time></figcaption>
+      <blockquote>“${S.esc(la.excerpt)}”</blockquote><a href="${S.esc(la.url)}" target="_blank" rel="noopener">Open on GitHub</a></figure>`;
+}
+
+function issuePane(is) {
+  return `<h2><a href="${S.esc(is.url)}" target="_blank" rel="noopener">${S.esc(is.title)}</a></h2>
+    <p class="where"><span translate="no">${S.esc(is.repo)}</span> #${is.number}, issue, ${is.state}</p>
+    <ul class="labels">${is.labels.map(l => `<li>${S.esc(l)}</li>`).join('')}</ul>
+    <dl class="facts"><dt>Board</dt><dd>${S.esc(is.board.name)}<span class="sub">Status: ${S.esc(is.board.status)}</span></dd>
+      <dt>PRs</dt><dd>${is.linkedPrs.map(id => { const pr = byId.get(id); return pr
+        ? `${link(id, `#${pr.number} ${pr.title}`)}<span class="sub">${S.esc(S.summary(pr))}</span>` : S.esc(id); }).join('') || 'None linked'}</dd>
+      <dt>Updated</dt><dd><time datetime="${is.updatedAt}">${S.ago(is.updatedAt)} ago</time></dd></dl>`;
+}
+
+function activityPane() {
+  if (!events.length) return '<p class="where">No events yet. They appear here as polls find changes.</p>';
+  return `<ol class="feed">${events.map(ev => { const k = S.notifyKind(ev, viewer); return `
+    <li><time datetime="${ev.at}">${S.when(ev.at)}</time><p>${link(ev.subject, ev.title)}</p>
+      <p class="eb">${S.esc(ev.body)}</p><p class="k k-${k}">${S.NOTIFY_TEXT[k]}</p></li>`; }).join('')}</ol>
+    <p class="hint">“Banner” events raise a macOS notification. “Page only” and your own actions update this page silently.</p>`;
+}
+
+function renderPane() {
+  $('#tab-detail').setAttribute('aria-selected', tab === 'detail');
+  $('#tab-activity').setAttribute('aria-selected', tab === 'activity');
+  const x = byId.get(selected);
+  $('#pane').innerHTML = tab === 'activity' ? activityPane() : !x ? '<p class="where">Select an item.</p>' : x.ci ? prPane(x) : issuePane(x);
+}
+
+function showTab(t) { tab = t; renderPane(); $('#detail').classList.add('open'); }
+
+function select(id, open) {
+  if (!byId.has(id)) return;
+  selected = id; tab = 'detail';
+  S.params.set('item', id); history.replaceState(null, '', `?${S.params}`);
+  document.querySelectorAll('#list .sel').forEach(el => el.classList.remove('sel'));
+  document.querySelector(`#list [data-id="${CSS.escape(id)}"]`)?.classList.add('sel');
+  renderPane();
+  if (open) $('#detail').classList.add('open');
+}
+
+$('#tab-detail').onclick = () => showTab('detail');
+$('#tab-activity').onclick = () => showTab('activity');
+$('#close').onclick = () => $('#detail').classList.remove('open');
+document.addEventListener('focusin', e => { const r = e.target.closest?.('#list [data-row]'); if (r && r.dataset.id !== selected) select(r.dataset.id, false); });
+document.addEventListener('click', e => {
+  const act = e.target.closest('[data-act]');
+  if (act) return S.act(byId.get(selected), S.ACTIONS.find(a => a.id === act.dataset.act), viewer);
+  const go = e.target.closest('[data-goto]');
+  if (go && !e.metaKey && !e.ctrlKey) {
+    e.preventDefault(); select(go.dataset.goto, true);
+    return document.querySelector(`#list [data-id="${CSS.escape(go.dataset.goto)}"]`)?.scrollIntoView({ block: 'center' });
+  }
+  const r = e.target.closest('#list [data-row]');
+  if (r) select(r.dataset.id, true);
+});
+addEventListener('keydown', e => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) $('#detail').classList.remove('open'); });
+S.keyNav({ onOpen: r => select(r.dataset.id, true), onAction: (id, a) => S.act(byId.get(id), a, viewer) });
+</script>
+</body>
+</html>
